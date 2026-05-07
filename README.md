@@ -22,6 +22,9 @@ docker compose build
 docker compose run --rm lab qrl --help
 ```
 
+For full-market A-share/US non-Docker Linux research, see
+[docs/linux_non_docker_full_market_workflow.md](docs/linux_non_docker_full_market_workflow.md).
+
 Download a small research dataset:
 
 ```bash

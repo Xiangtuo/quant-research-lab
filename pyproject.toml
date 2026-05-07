@@ -19,6 +19,7 @@ dependencies = [
 data = [
   "akshare>=1.14",
   "ccxt>=4.0",
+  "requests>=2.31",
   "yfinance>=0.2",
 ]
 qlib = [
@@ -42,6 +43,7 @@ dev = [
 all = [
   "akshare>=1.14",
   "ccxt>=4.0",
+  "requests>=2.31",
   "yfinance>=0.2",
   "pyqlib>=0.9",
   "lightgbm>=4.0",
