@@ -1,0 +1,15 @@
+provider_uri: data/qlib_bin/us
+market: all
+benchmark: SPY
+model:
+  class: LGBModel
+  module_path: qlib.contrib.model.gbdt
+dataset:
+  handler: Alpha158
+  train: ["2018-01-01", "2021-12-31"]
+  valid: ["2022-01-01", "2022-12-31"]
+  test: ["2023-01-01", "2025-12-31"]
+strategy:
+  class: TopkDropoutStrategy
+  topk: 5
+  n_drop: 1

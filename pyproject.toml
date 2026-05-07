@@ -1,0 +1,60 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "quant-research-lab"
+version = "0.1.0"
+description = "End-to-end quant research lab for data, factors, models, backtests, and reports."
+readme = "README.md"
+requires-python = ">=3.10,<3.12"
+dependencies = [
+  "numpy>=1.24",
+  "pandas>=2.0",
+  "pyarrow>=14",
+  "PyYAML>=6.0",
+]
+
+[project.optional-dependencies]
+data = [
+  "akshare>=1.14",
+  "ccxt>=4.0",
+  "yfinance>=0.2",
+]
+qlib = [
+  "pyqlib>=0.9",
+  "lightgbm>=4.0",
+]
+rdagent = [
+  "rdagent>=0.8",
+]
+research = [
+  "quantstats>=0.0.62",
+  "ta>=0.11",
+  "vectorbt>=0.26",
+]
+dev = [
+  "pytest>=8.0",
+]
+all = [
+  "akshare>=1.14",
+  "ccxt>=4.0",
+  "yfinance>=0.2",
+  "pyqlib>=0.9",
+  "lightgbm>=4.0",
+  "rdagent>=0.8",
+  "quantstats>=0.0.62",
+  "ta>=0.11",
+  "vectorbt>=0.26",
+  "pytest>=8.0",
+]
+
+[project.scripts]
+qrl = "quant_research_lab.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

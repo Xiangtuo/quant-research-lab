@@ -1,0 +1,8 @@
+provider: akshare
+market: cn
+asset_type: equity
+symbols:
+  - "000001"
+  - "600519"
+start: "2018-01-01"
+interval: 1d

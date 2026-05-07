@@ -1,0 +1,9 @@
+services:
+  lab:
+    build: .
+    working_dir: /workspace
+    env_file:
+      - .env
+    volumes:
+      - .:/workspace
+      - /var/run/docker.sock:/var/run/docker.sock
