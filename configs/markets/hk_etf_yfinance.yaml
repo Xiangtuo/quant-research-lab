@@ -1,0 +1,10 @@
+provider: yfinance
+market: hk
+asset_type: etf
+symbols:
+  - 2800
+  - 3033
+  - 3067
+  - 3110
+start: "2018-01-01"
+interval: 1d

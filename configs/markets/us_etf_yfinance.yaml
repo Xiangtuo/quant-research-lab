@@ -1,0 +1,11 @@
+provider: yfinance
+market: us
+asset_type: etf
+symbols:
+  - SPY
+  - QQQ
+  - IWM
+  - TLT
+  - GLD
+start: "2018-01-01"
+interval: 1d

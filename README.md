@@ -10,7 +10,7 @@ The project is designed around a Linux-first WSL/Docker workflow:
 - [RD-Agent](https://github.com/microsoft/RD-Agent) is the primary LLM-driven
   factor/model co-optimization loop.
 - `yfinance`, `AKShare`, and `CCXT` are provider adapters for US equities,
-  A-shares, and crypto OHLCV data.
+  US ETFs, Hong Kong ETFs, A-shares, A-share ETFs, and crypto OHLCV data.
 - `vectorbt` is an optional fast signal-scanning engine.
 - `QuantStats` is an optional HTML report generator.
 
@@ -32,6 +32,32 @@ docker compose run --rm lab qrl data download \
   --start 2018-01-01
 ```
 
+Download ETF datasets:
+
+```bash
+docker compose run --rm lab qrl data download \
+  --provider yfinance \
+  --market us \
+  --asset-type etf \
+  --symbols SPY,QQQ,IWM,TLT,GLD \
+  --start 2018-01-01
+
+docker compose run --rm lab qrl data download \
+  --provider yfinance \
+  --market hk \
+  --asset-type etf \
+  --symbols 2800,3033,3067,3110 \
+  --start 2018-01-01
+
+docker compose run --rm lab qrl data download \
+  --provider akshare \
+  --market cn \
+  --asset-type etf \
+  --symbols 510300,510500,159915,588000,512100 \
+  --start 2018-01-01 \
+  --adjust qfq
+```
+
 Prepare Qlib input artifacts:
 
 ```bash
@@ -48,6 +74,16 @@ Run RD-Agent's finance quant scenario inside Linux/Docker:
 
 ```bash
 docker compose run --rm lab qrl factors mine --engine rdagent
+```
+
+Generate and validate one LLM factor:
+
+```bash
+docker compose run --rm lab qrl factors mine \
+  --engine llm \
+  --market cn \
+  --name etf_momentum_volatility \
+  --prompt "Create an ETF rotation factor using 60-day momentum penalized by 20-day volatility."
 ```
 
 Train and backtest through Qlib:

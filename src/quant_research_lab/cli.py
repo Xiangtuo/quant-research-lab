@@ -10,7 +10,12 @@ from quant_research_lab.data.storage import append_normalized, load_normalized
 from quant_research_lab.backtest.report import write_json_report
 from quant_research_lab.backtest.vectorbt_runner import build_momentum_signal, run_vectorbt_signal_scan
 from quant_research_lab.factors.library import build_factor_set
-from quant_research_lab.factors.mining import generate_llm_factor_template, run_rdagent_fin_quant
+from quant_research_lab.factors.mining import (
+    factor_function_name,
+    generate_llm_factor_code,
+    run_rdagent_fin_quant,
+    run_single_factor_code,
+)
 from quant_research_lab.factors.registry import append_factor_record, make_record
 from quant_research_lab.factors.validation import factor_ic
 from quant_research_lab.models.qlib_runner import run_qlib_config
@@ -32,6 +37,7 @@ def data_download(args: argparse.Namespace) -> int:
         end=args.end,
         interval=args.interval,
         exchange=args.exchange,
+        adjust=args.adjust,
     )
     provider = make_provider(request)
     frame = provider.download(request.symbols, request.start, request.end)
@@ -93,11 +99,40 @@ def factors_mine(args: argparse.Namespace) -> int:
     if args.engine == "rdagent":
         return run_rdagent_fin_quant(Path(args.config) if args.config else None)
     if args.engine == "llm":
-        code = generate_llm_factor_template(args.name)
-        out = Path(args.output)
+        paths = LabPaths.from_env()
+        paths.ensure()
+        code = generate_llm_factor_code(args.name, prompt=args.prompt, model=args.model)
+        safe_name = factor_function_name(args.name)
+        out = Path(args.output) if args.output else paths.features / "generated" / f"{safe_name}.py"
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(code, encoding="utf-8")
         print(f"factor_template={out}")
+        if args.market:
+            prices = load_normalized(paths.normalized, args.market)
+            factor_frame = run_single_factor_code(code, prices, args.name)
+            factor_path = paths.features / args.market / f"{safe_name}.parquet"
+            factor_path.parent.mkdir(parents=True, exist_ok=True)
+            factor_frame.to_parquet(factor_path, index=False)
+            ic = factor_ic(factor_frame, prices, horizon=args.horizon)
+            ic_path = paths.features / args.market / f"{args.name}_ic.csv"
+            ic.to_csv(ic_path, index=False)
+            for row in ic.to_dict("records"):
+                append_factor_record(
+                    paths.features / "registry.jsonl",
+                    make_record(
+                        name=str(row["factor"]),
+                        source="llm",
+                        market=args.market,
+                        horizon=args.horizon,
+                        rows=int(row["rows"]),
+                        coverage=float(row["coverage"]),
+                        mean_ic=None if row["mean_ic"] != row["mean_ic"] else float(row["mean_ic"]),
+                        rank_ic=None if row["rank_ic"] != row["rank_ic"] else float(row["rank_ic"]),
+                        code=code,
+                    ),
+                )
+            print(f"features={factor_path}")
+            print(f"ic={ic_path}")
         return 0
     raise ValueError(f"unsupported mining engine: {args.engine}")
 
@@ -154,6 +189,7 @@ def build_parser() -> argparse.ArgumentParser:
     download.add_argument("--end")
     download.add_argument("--interval", default="1d")
     download.add_argument("--exchange", default="binance")
+    download.add_argument("--adjust", default="qfq")
     download.set_defaults(func=data_download)
 
     build_qlib = data_sub.add_parser("build-qlib")
@@ -172,7 +208,11 @@ def build_parser() -> argparse.ArgumentParser:
     mine.add_argument("--engine", choices=["rdagent", "llm"], default="rdagent")
     mine.add_argument("--config", default="configs/rdagent/fin_quant.env")
     mine.add_argument("--name", default="llm_momentum_volatility")
-    mine.add_argument("--output", default="data/features/generated/llm_factor.py")
+    mine.add_argument("--output")
+    mine.add_argument("--prompt")
+    mine.add_argument("--model")
+    mine.add_argument("--market")
+    mine.add_argument("--horizon", type=int, default=5)
     mine.set_defaults(func=factors_mine)
 
     model = sub.add_parser("model")

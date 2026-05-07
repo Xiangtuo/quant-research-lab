@@ -10,6 +10,17 @@ import pandas as pd
 from quant_research_lab.data.schema import normalize_ohlcv
 
 
+AKSHARE_OHLCV_COLUMNS = {
+    "\u65e5\u671f": "datetime",
+    "\u5f00\u76d8": "open",
+    "\u6700\u9ad8": "high",
+    "\u6700\u4f4e": "low",
+    "\u6536\u76d8": "close",
+    "\u6210\u4ea4\u91cf": "volume",
+    "\u6210\u4ea4\u989d": "amount",
+}
+
+
 class Provider(Protocol):
     name: str
 
@@ -27,6 +38,7 @@ class DownloadRequest:
     end: str | None = None
     interval: str = "1d"
     exchange: str = "binance"
+    adjust: str = "qfq"
 
 
 class YFinanceProvider:
@@ -42,7 +54,8 @@ class YFinanceProvider:
 
         frames: list[pd.DataFrame] = []
         for symbol in symbols:
-            raw = yf.download(symbol, start=start, end=end, interval=self.interval, auto_adjust=False, progress=False)
+            ticker = normalize_yfinance_symbol(symbol, self.market)
+            raw = yf.download(ticker, start=start, end=end, interval=self.interval, auto_adjust=False, progress=False)
             if raw.empty:
                 continue
             if isinstance(raw.columns, pd.MultiIndex):
@@ -50,17 +63,18 @@ class YFinanceProvider:
             raw.columns = [str(col).lower().replace(" ", "_") for col in raw.columns]
             if "adj_close" in raw.columns:
                 raw["adj_factor"] = raw["adj_close"] / raw["close"]
-            frames.append(normalize_ohlcv(raw, symbol=symbol, market=self.market, asset_type=self.asset_type))
+            frames.append(normalize_ohlcv(raw, symbol=ticker, market=self.market, asset_type=self.asset_type))
         return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
 
 
 class AKShareProvider:
     name = "akshare"
 
-    def __init__(self, market: str, asset_type: str, interval: str = "1d") -> None:
+    def __init__(self, market: str, asset_type: str, interval: str = "1d", adjust: str = "qfq") -> None:
         self.market = market
         self.asset_type = asset_type
         self.interval = interval
+        self.adjust = adjust
 
     def download(self, symbols: list[str], start: str, end: str | None = None) -> pd.DataFrame:
         import akshare as ak
@@ -69,25 +83,31 @@ class AKShareProvider:
         start_date = start.replace("-", "")
         end_date = (end or datetime.now(timezone.utc).date().isoformat()).replace("-", "")
         for symbol in symbols:
-            raw = ak.stock_zh_a_hist(symbol=symbol, period="daily", start_date=start_date, end_date=end_date, adjust="qfq")
+            if self.asset_type.lower() == "etf":
+                raw = ak.fund_etf_hist_em(
+                    symbol=symbol,
+                    period=akshare_period(self.interval),
+                    start_date=start_date,
+                    end_date=end_date,
+                    adjust=self.adjust,
+                )
+            else:
+                raw = ak.stock_zh_a_hist(
+                    symbol=symbol,
+                    period=akshare_period(self.interval),
+                    start_date=start_date,
+                    end_date=end_date,
+                    adjust=self.adjust,
+                )
             if raw.empty:
                 continue
-            column_map = {
-                "日期": "datetime",
-                "开盘": "open",
-                "最高": "high",
-                "最低": "low",
-                "收盘": "close",
-                "成交量": "volume",
-                "成交额": "amount",
-            }
             frames.append(
                 normalize_ohlcv(
                     raw,
                     symbol=symbol,
                     market=self.market,
                     asset_type=self.asset_type,
-                    column_map=column_map,
+                    column_map=AKSHARE_OHLCV_COLUMNS,
                 )
             )
         return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
@@ -137,16 +157,34 @@ def make_provider(request: DownloadRequest) -> Provider:
     if provider == "yfinance":
         return YFinanceProvider(request.market, request.asset_type, request.interval)
     if provider == "akshare":
-        return AKShareProvider(request.market, request.asset_type, request.interval)
+        return AKShareProvider(request.market, request.asset_type, request.interval, request.adjust)
     if provider == "ccxt":
         return CCXTProvider(request.market, request.asset_type, request.exchange, request.interval)
     raise ValueError(f"unsupported provider: {request.provider}")
 
 
+def akshare_period(interval: str) -> str:
+    return {
+        "1d": "daily",
+        "daily": "daily",
+        "1wk": "weekly",
+        "weekly": "weekly",
+        "1mo": "monthly",
+        "monthly": "monthly",
+    }.get(interval, interval)
+
+
+def normalize_yfinance_symbol(symbol: str, market: str) -> str:
+    ticker = symbol.strip().upper()
+    if market.lower() in {"hk", "hongkong", "hong_kong"} and "." not in ticker:
+        return f"{ticker.zfill(4)}.HK"
+    return ticker
+
+
 def write_raw_snapshot(frame: pd.DataFrame, root: Path, request: DownloadRequest) -> Path:
     root.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    path = root / request.provider / request.market / f"ohlcv_{stamp}.parquet"
+    path = root / request.provider / request.market / request.asset_type / f"ohlcv_{stamp}.parquet"
     path.parent.mkdir(parents=True, exist_ok=True)
     frame.to_parquet(path, index=False)
     return path

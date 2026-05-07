@@ -1,0 +1,12 @@
+provider: akshare
+market: cn
+asset_type: etf
+symbols:
+  - "510300"
+  - "510500"
+  - "159915"
+  - "588000"
+  - "512100"
+start: "2018-01-01"
+interval: 1d
+adjust: qfq

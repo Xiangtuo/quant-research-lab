@@ -21,6 +21,17 @@ provider download -> normalized OHLCV -> Qlib artifacts
   baseline is stable.
 - vectorbt is for fast signal and parameter scans only.
 - QuantStats writes portable HTML reports.
+- LLM factor mining can call an OpenAI-compatible chat API, writes generated
+  factor code, executes it against normalized prices, stores factor parquet,
+  computes IC, and appends the factor registry.
+
+## ETF Coverage
+
+- US ETFs use `yfinance` symbols directly, for example `SPY` and `QQQ`.
+- Hong Kong ETFs use `yfinance`; numeric codes are normalized to `.HK`, for
+  example `2800` becomes `2800.HK`.
+- A-share ETFs use AKShare `fund_etf_hist_em`; A-share stocks keep using
+  `stock_zh_a_hist`.
 
 ## Data Contract
 
